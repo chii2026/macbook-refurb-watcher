@@ -1,7 +1,7 @@
 """
 Apple整備済製品 在庫監視スクリプト
 - 一覧ページに埋め込まれている商品データ(メモリ・ストレージ・価格つき)を直接読み取る
-- 「14インチMacBook Pro」「無印M5」「メモリ24GBまたは32GB」の商品を探す
+- 「14インチMacBook Pro」「無印M5または無印M6」「メモリ24GBまたは32GB」の商品を探す
 - 前回(state.json)になかった商品が出てきたら、その商品だけDiscordに通知する
 - ページが読めなかった時・通知に失敗した時は、エラーで止めてstate.jsonを書き換えない
   (次回の実行でやり直せるようにするため)
@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 # ===== 設定 =====
 TARGET_URL = "https://www.apple.com/jp/shop/refurbished/mac/macbook-pro"
 TITLE_KEYWORD = "14インチMacBook Pro"  # 商品名にこれを含むものだけ対象
-CHIP_KEYWORD = "M5チップ"  # 無印M5だけ(「M5 Proチップ」「M5 Maxチップ」は一致しない)
+CHIPS = ["M5", "M6"]  # 対象のチップ。無印だけ(「M5 Proチップ」「M6 Maxチップ」などは一致しない)
 TARGET_MEMORY = ["24GB", "32GB"]  # 通知したいメモリ容量
 STATE_FILE = Path("state.json")
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
@@ -76,12 +76,13 @@ def key_from_url(url: str) -> str:
 
 
 def select_matches(tiles: list):
-    """条件に合う商品を選ぶ。戻り値は (14インチ無印M5の総数, 通知対象のリスト)"""
+    """条件に合う商品を選ぶ。戻り値は (14インチ・対象チップの総数, 通知対象のリスト)"""
     base_count = 0
     matches = []
     for t in tiles:
         title = t.get("title", "")
-        if TITLE_KEYWORD not in title or CHIP_KEYWORD not in title:
+        chip = next((c for c in CHIPS if f"{c}チップ" in title), None)
+        if TITLE_KEYWORD not in title or chip is None:
             continue
         base_count += 1
 
@@ -102,6 +103,7 @@ def select_matches(tiles: list):
             "storage": (t.get("storage") or "").upper() or "不明",
             "price": t.get("price") or "不明",
             "nano": "Nano-texture" in title,
+            "chip": chip,
         })
     return base_count, matches
 
@@ -127,7 +129,7 @@ def build_message(items: list) -> str:
     blocks = []
     total_len = len(header)
     for item in items:
-        line = f"MacBook Pro / M5 / {item['memory']} / {item['storage']} / {item['price']}"
+        line = f"MacBook Pro / {item.get('chip', 'M5')} / {item['memory']} / {item['storage']} / {item['price']}"
         if item.get("nano"):
             line += " / Nano-texture"
         block = f"{line}\n🔗 {item['url']}"
@@ -173,9 +175,9 @@ def main():
         sys.exit("一覧ページから商品を1件も読み取れませんでした。state.jsonは変更しません。")
 
     base_count, matches = select_matches(tiles)
-    print(f"14インチ・無印M5の在庫: {base_count}件(うち通知対象 {'/'.join(TARGET_MEMORY)}: {len(matches)}件)")
+    print(f"14インチ・無印{'/'.join(CHIPS)}の在庫: {base_count}件(うち通知対象 {'/'.join(TARGET_MEMORY)}: {len(matches)}件)")
     for m in matches:
-        print(" -", m["memory"], m["storage"], m["price"], "Nano-texture" if m["nano"] else "", m["key"])
+        print(" -", m["chip"], m["memory"], m["storage"], m["price"], "Nano-texture" if m["nano"] else "", m["key"])
 
     prev_state = load_previous_state()
     prev_keys = {
