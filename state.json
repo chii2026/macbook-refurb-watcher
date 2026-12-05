@@ -8,7 +8,8 @@
       "memory": "32GB",
       "storage": "4TB",
       "price": "563,800円",
-      "nano": false
+      "nano": false,
+      "chip": "M5"
     },
     {
       "key": "g1kkaj",
@@ -17,7 +18,8 @@
       "memory": "32GB",
       "storage": "4TB",
       "price": "586,800円",
-      "nano": true
+      "nano": true,
+      "chip": "M5"
     },
     {
       "key": "g1knaj",
@@ -26,7 +28,8 @@
       "memory": "32GB",
       "storage": "4TB",
       "price": "586,800円",
-      "nano": true
+      "nano": true,
+      "chip": "M5"
     }
   ]
 }
